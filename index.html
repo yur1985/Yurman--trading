@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YURMAN TRADING — FUTURES TERMINAL</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --gold: #C9A84C;
+    --gold-bright: #F0C74A;
+    --gold-dim: #8A6E2F;
+    --bg-deep: #080808;
+    --bg-panel: #0E0E0E;
+    --bg-card: #141414;
+    --bg-hover: #1A1A1A;
+    --border: #2A2218;
+    --border-gold: #3D2E10;
+    --text-primary: #E8D8A0;
+    --text-secondary: #8A7A50;
+    --text-dim: #4A4030;
+    --green: #2ECC71;
+    --red: #E74C3C;
+    --blue: #3498DB;
+    --orange: #E67E22;
+    --purple: #9B59B6;
+    --scan-line: rgba(201, 168, 76, 0.03);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* CRT scan lines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, var(--scan-line) 2px, var(--scan-line) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Corner glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    z-index: 9998;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border-gold);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    letter-spacing: 3px;
+    text-shadow: 0 0 20px rgba(240,199,74,0.5);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .logo-hex {
+    font-size: 18px;
+    animation: pulse-gold 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-gold {
+    0%, 100% { opacity: 1; text-shadow: 0 0 10px var(--gold); }
+    50% { opacity: 0.7; text-shadow: 0 0 25px var(--gold-bright); }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .time-display {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+
+  .session-badge {
+    padding: 3px 8px;
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+  }
+
+  .session-badge.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(46,204,113,0.05);
+    animation: blink-border 1.5s step-end infinite;
+  }
+
+  @keyframes blink-border {
+    0%, 100% { border-color: var(--green); }
+    50% { border-color: transparent; }
+  }
+
+  /* TICKER TAPE */
+  .ticker-wrap {
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    height: 28px;
+    display: flex;
+    align-items: center;
+  }
+
+  .ticker-inner {
+    display: flex;
+    gap: 40px;
+    animation: ticker 40s linear infinite;
+    white-space: nowrap;
+    padding-left: 100%;
+  }
+
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .tick-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .tick-sym { color: var(--gold); font-weight: 600; }
+  .tick-val { color: var(--text-primary); }
+  .tick-chg.up { color: var(--green); }
+  .tick-chg.dn { color: var(--red); }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 200px 1fr 240px;
+    grid-template-rows: auto 1fr auto;
+    gap: 0;
+    height: calc(100vh - 80px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel-section {
+    border-bottom: 1px solid var(--border);
+    padding: 10px;
+  }
+
+  .panel-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .panel-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* CONTRACT SELECTOR */
+  .contract-btn {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    transition: all 0.15s;
+    text-align: left;
+  }
+
+  .contract-btn:hover { border-color: var(--gold-dim); background: var(--bg-hover); }
+  .contract-btn.active {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.08);
+    color: var(--gold-bright);
+  }
+
+  .contract-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: var(--border);
+    color: var(--text-secondary);
+  }
+
+  .contract-btn.active .contract-tag {
+    background: var(--gold-dim);
+    color: var(--bg-deep);
+  }
+
+  /* TF SELECTOR */
+  .tf-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+
+  .tf-btn {
+    padding: 5px 2px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-secondary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .tf-btn:hover { border-color: var(--gold-dim); color: var(--text-primary); }
+  .tf-btn.active {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.1);
+    color: var(--gold-bright);
+  }
+
+  /* KILLZONE STATUS */
+  .kz-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  .kz-item:last-child { border-bottom: none; }
+
+  .kz-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+
+  .kz-name { display: flex; align-items: center; color: var(--text-secondary); }
+  .kz-time { font-size: 9px; color: var(--text-dim); }
+  .kz-status { font-size: 10px; }
+  .kz-status.open { color: var(--green); }
+  .kz-status.closed { color: var(--text-dim); }
+  .kz-status.upcoming { color: var(--orange); }
+
+  /* MACRO STATUS */
+  .macro-bar {
+    margin: 4px 0;
+    padding: 5px 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-size: 10px;
+  }
+
+  .macro-bar.active {
+    border-color: var(--orange);
+    background: rgba(230,126,34,0.07);
+  }
+
+  .macro-title {
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .macro-title span:last-child { font-size: 9px; color: var(--text-dim); }
+
+  .macro-bar.active .macro-title { color: var(--orange); }
+
+  /* CENTER PANEL - CHART AREA */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-deep);
+    overflow: hidden;
+  }
+
+  /* CHART TOPBAR */
+  .chart-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .price-display {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .price-main {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    line-height: 1;
+    letter-spacing: 1px;
+    text-shadow: 0 0 15px rgba(240,199,74,0.3);
+  }
+
+  .price-change {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+
+  .price-change.up { color: var(--green); }
+  .price-change.dn { color: var(--red); }
+
+  .ohlc-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .ohlc-item { display: flex; flex-direction: column; align-items: center; }
+  .ohlc-lbl { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
+  .ohlc-val { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+
+  .chart-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .chart-btn {
+    padding: 5px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-secondary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+
+  .chart-btn:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  .chart-btn.primary {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(201,168,76,0.07);
+  }
+
+  .chart-btn.primary:hover {
+    background: rgba(201,168,76,0.15);
+    box-shadow: 0 0 10px rgba(201,168,76,0.2);
+  }
+
+  /* CHART EMBED */
+  .chart-container {
+    flex: 1;
+    position: relative;
+    background: #0A0A0A;
+    overflow: hidden;
+  }
+
+  .chart-container iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
+  /* CHART OVERLAY — signals */
+  .chart-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .overlay-badge {
+    padding: 4px 10px;
+    border-radius: 2px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    font-weight: 600;
+    border: 1px solid;
+    pointer-events: all;
+    cursor: default;
+  }
+
+  .overlay-badge.long { background: rgba(46,204,113,0.15); border-color: var(--green); color: var(--green); }
+  .overlay-badge.short { background: rgba(231,76,60,0.15); border-color: var(--red); color: var(--red); }
+  .overlay-badge.neutral { background: rgba(52,152,219,0.15); border-color: var(--blue); color: var(--blue); }
+  .overlay-badge.macro { background: rgba(230,126,34,0.12); border-color: var(--orange); color: var(--orange); }
+
+  /* BOTTOM BAR */
+  .bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .stat-cell {
+    padding: 8px 12px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-cell:last-child { border-right: none; }
+  .stat-lbl { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
+  .stat-val { font-size: 13px; color: var(--text-primary); font-family: 'Rajdhani', sans-serif; font-weight: 600; }
+  .stat-val.up { color: var(--green); }
+  .stat-val.dn { color: var(--red); }
+  .stat-val.gold { color: var(--gold); }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* SIGNAL CARD */
+  .signal-card {
+    margin: 10px;
+    padding: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .signal-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .signal-card.long::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+  .signal-card.short::before { background: linear-gradient(90deg, transparent, var(--red), transparent); }
+  .signal-card.wait::before { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+
+  .signal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .signal-type {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  .signal-type.long { color: var(--green); text-shadow: 0 0 10px rgba(46,204,113,0.4); }
+  .signal-type.short { color: var(--red); text-shadow: 0 0 10px rgba(231,76,60,0.4); }
+  .signal-type.wait { color: var(--blue); }
+
+  .signal-str {
+    display: flex;
+    gap: 3px;
+  }
+
+  .str-dot {
+    width: 8px; height: 8px;
+    border-radius: 1px;
+    background: var(--border);
+  }
+
+  .str-dot.filled { background: var(--gold); }
+
+  .signal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  .signal-row:last-child { border-bottom: none; }
+  .signal-key { color: var(--text-dim); font-size: 10px; letter-spacing: 1px; }
+  .signal-val { color: var(--text-primary); font-weight: 600; }
+  .signal-val.tp1 { color: var(--green); }
+  .signal-val.tp2 { color: #27AE60; }
+  .signal-val.tp3 { color: #1E8449; }
+  .signal-val.sl { color: var(--red); }
+
+  /* INDICATORS */
+  .indicator-block {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ind-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0;
+    font-size: 11px;
+  }
+
+  .ind-key { color: var(--text-secondary); font-size: 10px; }
+  .ind-val { font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 600; }
+  .ind-val.bull { color: var(--green); }
+  .ind-val.bear { color: var(--red); }
+  .ind-val.neutral { color: var(--text-secondary); }
+  .ind-val.gold { color: var(--gold); }
+
+  /* RSI BAR */
+  .rsi-bar-wrap {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 4px 0;
+    position: relative;
+  }
+
+  .rsi-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+    background: var(--gold);
+  }
+
+  .rsi-bar-fill.os { background: var(--red); }
+  .rsi-bar-fill.ob { background: var(--green); }
+
+  .rsi-markers {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8px;
+    color: var(--text-dim);
+  }
+
+  /* BIAS */
+  .bias-block {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bias-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .bias-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 6px 10px;
+    border-radius: 2px;
+    text-align: center;
+    border: 1px solid;
+  }
+
+  .bias-value.bull { color: var(--green); border-color: var(--green); background: rgba(46,204,113,0.07); }
+  .bias-value.bear { color: var(--red); border-color: var(--red); background: rgba(231,76,60,0.07); }
+  .bias-value.neutral { color: var(--blue); border-color: var(--blue); background: rgba(52,152,219,0.07); }
+
+  /* AI CONSOLE */
+  .ai-console {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    min-height: 180px;
+  }
+
+  .console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .console-title {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--gold-dim);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .console-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--gold);
+    animation: pulse-dot 1s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .console-body {
+    flex: 1;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 8px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    overflow-y: auto;
+    min-height: 100px;
+  }
+
+  .console-body .ai-line { margin-bottom: 6px; }
+  .console-body .ai-prefix { color: var(--gold-dim); margin-right: 4px; }
+  .console-body .ai-text { color: var(--text-primary); }
+  .console-body .ai-bull { color: var(--green); }
+  .console-body .ai-bear { color: var(--red); }
+  .console-body .ai-wait { color: var(--blue); }
+  .console-body .ai-warn { color: var(--orange); }
+
+  .ask-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 8px;
+    background: rgba(201,168,76,0.08);
+    border: 1px solid var(--gold-dim);
+    border-radius: 2px;
+    color: var(--gold);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .ask-btn:hover {
+    background: rgba(201,168,76,0.15);
+    border-color: var(--gold);
+    box-shadow: 0 0 15px rgba(201,168,76,0.15);
+  }
+
+  .ask-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* SESSION LOG */
+  .session-log {
+    max-height: 160px;
+    overflow-y: auto;
+    padding: 0 10px 10px;
+  }
+
+  .log-entry {
+    display: flex;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+  }
+
+  .log-time { color: var(--text-dim); flex-shrink: 0; }
+  .log-msg { color: var(--text-secondary); }
+  .log-msg.bull { color: var(--green); }
+  .log-msg.bear { color: var(--red); }
+  .log-msg.gold { color: var(--gold); }
+  .log-msg.warn { color: var(--orange); }
+
+  /* APEX PNL TRACKER */
+  .apex-block {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .apex-title {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .apex-accounts {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .apex-acc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-size: 10px;
+  }
+
+  .apex-acc-id { color: var(--text-dim); }
+  .apex-acc-pnl { font-weight: 600; }
+  .apex-acc-pnl.up { color: var(--green); }
+  .apex-acc-pnl.dn { color: var(--red); }
+
+  .apex-progress {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+
+  .apex-progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--gold);
+    transition: width 1s ease;
+  }
+
+  /* Loading spinner */
+  .spin {
+    display: inline-block;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--border-gold); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold-dim); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .left-panel, .right-panel { display: none; }
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    display: none;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    width: 480px;
+    max-width: 95vw;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .modal::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .modal-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    transition: color 0.15s;
+  }
+
+  .modal-close:hover { color: var(--red); }
+
+  .modal-body {
+    padding: 14px;
+    overflow-y: auto;
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+  }
+
+  .modal-body .ai-response { color: var(--text-primary); }
+  .modal-body .thinking {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--gold-dim);
+    font-size: 11px;
+  }
+
+  .modal-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+  }
+
+  .modal-input {
+    flex: 1;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .modal-input:focus { border-color: var(--gold-dim); }
+
+  .modal-send {
+    padding: 6px 12px;
+    background: rgba(201,168,76,0.1);
+    border: 1px solid var(--gold-dim);
+    border-radius: 2px;
+    color: var(--gold);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+
+  .modal-send:hover {
+    background: rgba(201,168,76,0.2);
+    border-color: var(--gold);
+  }
+
+  .dotdotdot::after {
+    content: '';
+    animation: dots 1.2s steps(4, end) infinite;
+  }
+
+  @keyframes dots {
+    0%   { content: ''; }
+    25%  { content: '.'; }
+    50%  { content: '..'; }
+    75%  { content: '...'; }
+    100% { content: ''; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <span class="logo-hex">⬡</span>
+    <span>YURMAN TRADING</span>
+    <span style="color:var(--text-dim);font-size:10px;letter-spacing:2px;margin-left:4px;">FUTURES TERMINAL</span>
+  </div>
+  <div class="header-right">
+    <div class="time-display" id="clock">--:--:--</div>
+    <div class="session-badge" id="nySessionBadge">NY PRE</div>
+    <div class="session-badge" id="londonBadge">LONDON</div>
+  </div>
+</div>
+
+<!-- TICKER TAPE -->
+<div class="ticker-wrap">
+  <div class="ticker-inner" id="tickerInner">
+    <span class="tick-item"><span class="tick-sym">MYM</span><span class="tick-val" id="t-mym">---</span><span class="tick-chg" id="tc-mym">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MES</span><span class="tick-val" id="t-mes">---</span><span class="tick-chg" id="tc-mes">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MNQ</span><span class="tick-val" id="t-mnq">---</span><span class="tick-chg" id="tc-mnq">---</span></span>
+    <span class="tick-item"><span class="tick-sym">M2K</span><span class="tick-val" id="t-m2k">---</span><span class="tick-chg" id="tc-m2k">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MCL</span><span class="tick-val" id="t-mcl">---</span><span class="tick-chg" id="tc-mcl">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MGC</span><span class="tick-val" id="t-mgc">---</span><span class="tick-chg" id="tc-mgc">---</span></span>
+    <span class="tick-item" style="opacity:0.4;">· · · · · · · · · · · · · · ·</span>
+    <span class="tick-item"><span class="tick-sym">MYM</span><span class="tick-val" id="t-mym2">---</span><span class="tick-chg" id="tc-mym2">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MES</span><span class="tick-val" id="t-mes2">---</span><span class="tick-chg" id="tc-mes2">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MNQ</span><span class="tick-val" id="t-mnq2">---</span><span class="tick-chg" id="tc-mnq2">---</span></span>
+    <span class="tick-item"><span class="tick-sym">M2K</span><span class="tick-val" id="t-m2k2">---</span><span class="tick-chg" id="tc-m2k2">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MCL</span><span class="tick-val" id="t-mcl2">---</span><span class="tick-chg" id="tc-mcl2">---</span></span>
+    <span class="tick-item"><span class="tick-sym">MGC</span><span class="tick-val" id="t-mgc2">---</span><span class="tick-chg" id="tc-mgc2">---</span></span>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- Contracts -->
+    <div class="panel-section">
+      <div class="panel-label">◈ CONTRATOS</div>
+      <button class="contract-btn active" onclick="selectContract('MYM','Micro Dow','YM1!')">
+        <span>MYM</span><span class="contract-tag">MICRO DOW</span>
+      </button>
+      <button class="contract-btn" onclick="selectContract('MES','Micro S&P','ES1!')">
+        <span>MES</span><span class="contract-tag">MICRO S&P</span>
+      </button>
+      <button class="contract-btn" onclick="selectContract('MNQ','Micro NQ','NQ1!')">
+        <span>MNQ</span><span class="contract-tag">MICRO NQ</span>
+      </button>
+      <button class="contract-btn" onclick="selectContract('M2K','Micro RUT','RTY1!')">
+        <span>M2K</span><span class="contract-tag">MICRO RUT</span>
+      </button>
+      <button class="contract-btn" onclick="selectContract('MCL','Micro WTI','CL1!')">
+        <span>MCL</span><span class="contract-tag">MICRO CRUDO</span>
+      </button>
+      <button class="contract-btn" onclick="selectContract('MGC','Micro Gold','GC1!')">
+        <span>MGC</span><span class="contract-tag">MICRO ORO</span>
+      </button>
+    </div>
+
+    <!-- Timeframes -->
+    <div class="panel-section">
+      <div class="panel-label">◈ TIMEFRAME</div>
+      <div class="tf-grid">
+        <button class="tf-btn" onclick="selectTF(this,'1')">1M</button>
+        <button class="tf-btn" onclick="selectTF(this,'3')">3M</button>
+        <button class="tf-btn" onclick="selectTF(this,'5')">5M</button>
+        <button class="tf-btn active" onclick="selectTF(this,'15')">15M</button>
+        <button class="tf-btn" onclick="selectTF(this,'30')">30M</button>
+        <button class="tf-btn" onclick="selectTF(this,'60')">1H</button>
+        <button class="tf-btn" onclick="selectTF(this,'240')">4H</button>
+        <button class="tf-btn" onclick="selectTF(this,'D')">1D</button>
+      </div>
+    </div>
+
+    <!-- Killzones -->
+    <div class="panel-section">
+      <div class="panel-label">◈ KILLZONES</div>
+      <div class="kz-item">
+        <div class="kz-name"><div class="kz-dot" style="background:#3498DB"></div>ASIA</div>
+        <div style="text-align:right">
+          <div class="kz-time">20:00–00:00 ET</div>
+          <div class="kz-status" id="kz-asia">CLOSED</div>
+        </div>
+      </div>
+      <div class="kz-item">
+        <div class="kz-name"><div class="kz-dot" style="background:#9B59B6"></div>LONDON</div>
+        <div style="text-align:right">
+          <div class="kz-time">02:00–05:00 ET</div>
+          <div class="kz-status" id="kz-london">CLOSED</div>
+        </div>
+      </div>
+      <div class="kz-item">
+        <div class="kz-name"><div class="kz-dot" style="background:#C9A84C"></div>NY OPEN</div>
+        <div style="text-align:right">
+          <div class="kz-time">09:30–11:00 ET</div>
+          <div class="kz-status" id="kz-nyopen">CLOSED</div>
+        </div>
+      </div>
+      <div class="kz-item">
+        <div class="kz-name"><div class="kz-dot" style="background:#E74C3C"></div>NY LUNCH</div>
+        <div style="text-align:right">
+          <div class="kz-time">12:00–13:00 ET</div>
+          <div class="kz-status" id="kz-nylunch">CLOSED</div>
+        </div>
+      </div>
+      <div class="kz-item">
+        <div class="kz-name"><div class="kz-dot" style="background:#2ECC71"></div>NY CLOSE</div>
+        <div style="text-align:right">
+          <div class="kz-time">15:00–16:00 ET</div>
+          <div class="kz-status" id="kz-nyclose">CLOSED</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ICT Macros -->
+    <div class="panel-section">
+      <div class="panel-label">◈ ICT MACROS</div>
+      <div class="macro-bar" id="macro-0950">
+        <div class="macro-title"><span>09:50 – 10:10</span><span id="m-0950-st">CERRADO</span></div>
+      </div>
+      <div class="macro-bar" id="macro-1050">
+        <div class="macro-title"><span>10:50 – 11:10</span><span id="m-1050-st">CERRADO</span></div>
+      </div>
+      <div class="macro-bar" id="macro-1150">
+        <div class="macro-title"><span>11:50 – 12:10</span><span id="m-1150-st">CERRADO</span></div>
+      </div>
+      <div class="macro-bar" id="macro-1350">
+        <div class="macro-title"><span>13:50 – 14:10</span><span id="m-1350-st">CERRADO</span></div>
+      </div>
+    </div>
+
+    <!-- Apex Accounts -->
+    <div class="panel-section">
+      <div class="panel-label">◈ APEX ACCOUNTS</div>
+      <div class="apex-accounts">
+        <div class="apex-acc">
+          <span class="apex-acc-id">-01</span>
+          <span class="apex-acc-pnl up" id="apex-01">+$---</span>
+        </div>
+        <div class="apex-acc">
+          <span class="apex-acc-id">-02</span>
+          <span class="apex-acc-pnl" id="apex-02">$---</span>
+        </div>
+        <div class="apex-acc">
+          <span class="apex-acc-id">-03</span>
+          <span class="apex-acc-pnl" id="apex-03">$---</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /left-panel -->
+
+  <!-- CENTER PANEL -->
+  <div class="center-panel">
+
+    <!-- Chart Top Bar -->
+    <div class="chart-topbar">
+      <div class="price-display">
+        <div class="price-main" id="mainPrice">---</div>
+        <div class="price-change up" id="priceChange">+0.00 (0.00%)</div>
+      </div>
+      <div class="ohlc-row">
+        <div class="ohlc-item"><div class="ohlc-lbl">OPEN</div><div class="ohlc-val" id="ohlc-o">---</div></div>
+        <div class="ohlc-item"><div class="ohlc-lbl">HIGH</div><div class="ohlc-val" id="ohlc-h" style="color:var(--green)">---</div></div>
+        <div class="ohlc-item"><div class="ohlc-lbl">LOW</div><div class="ohlc-val" id="ohlc-l" style="color:var(--red)">---</div></div>
+        <div class="ohlc-item"><div class="ohlc-lbl">PREV</div><div class="ohlc-val" id="ohlc-prev">---</div></div>
+        <div class="ohlc-item"><div class="ohlc-lbl">VOL</div><div class="ohlc-val" id="ohlc-vol">---</div></div>
+      </div>
+      <div class="chart-actions">
+        <button class="chart-btn" onclick="toggleStudy()">ESTUDIOS</button>
+        <button class="chart-btn primary" onclick="openModal()">◈ ANALIZAR IA</button>
+        <button class="chart-btn" id="autoBtn" onclick="toggleAuto()">AUTO OFF</button>
+      </div>
+    </div>
+
+    <!-- Chart Container -->
+    <div class="chart-container">
+      <iframe id="tvChart"
+        allowtransparency="true"
+        frameborder="0"
+        scrolling="no"
+        style="width:100%;height:100%;display:block;"
+        src="https://www.tradingview.com/widgetembed/?symbol=CME_MINI%3AMYM1%21&interval=15&theme=dark&style=1&locale=es&timezone=America%2FNew_York&toolbar_bg=%230e0e0e&hide_side_toolbar=0&allow_symbol_change=0&studies=RSI%40tv-basicstudies%1FMACD%40tv-basicstudies&withdateranges=1">
+      </iframe>
+
+      <!-- Overlay signals -->
+      <div class="chart-overlay" id="chartOverlay">
+        <div class="overlay-badge neutral" id="biasOverlay">BIAS: NEUTRAL</div>
+        <div class="overlay-badge macro" id="macroOverlay" style="display:none">● MACRO ACTIVO</div>
+      </div>
+    </div>
+
+    <!-- Bottom Stats -->
+    <div class="bottom-bar">
+      <div class="stat-cell">
+        <div class="stat-lbl">ATR (14)</div>
+        <div class="stat-val gold" id="stat-atr">---</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">EMA 9 / 21</div>
+        <div class="stat-val" id="stat-ema">--- / ---</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">RSI (14)</div>
+        <div class="stat-val" id="stat-rsi">--.-</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">VOL RATIO</div>
+        <div class="stat-val" id="stat-vol">--x</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">SPREAD EST.</div>
+        <div class="stat-val gold" id="stat-spread">-- pts</div>
+      </div>
+    </div>
+
+  </div><!-- /center-panel -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <!-- Signal Card -->
+    <div class="panel-section" style="padding:0;border-bottom:none">
+      <div class="signal-card wait" id="signalCard">
+        <div class="signal-header">
+          <div class="signal-type wait" id="signalType">ESPERAR</div>
+          <div class="signal-str" id="signalStr">
+            <div class="str-dot"></div><div class="str-dot"></div><div class="str-dot"></div>
+            <div class="str-dot"></div><div class="str-dot"></div><div class="str-dot"></div>
+          </div>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">ENTRADA</span>
+          <span class="signal-val" id="sig-entry">---</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">TP 1</span>
+          <span class="signal-val tp1" id="sig-tp1">---</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">TP 2</span>
+          <span class="signal-val tp2" id="sig-tp2">---</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">TP 3</span>
+          <span class="signal-val tp3" id="sig-tp3">---</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">STOP</span>
+          <span class="signal-val sl" id="sig-sl">---</span>
+        </div>
+        <div class="signal-row">
+          <span class="signal-key">R:R</span>
+          <span class="signal-val gold" id="sig-rr">---</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 15M Bias -->
+    <div class="bias-block">
+      <div class="bias-label">◈ BIAS 15M</div>
+      <div class="bias-value neutral" id="biasCard">NEUTRAL</div>
+    </div>
+
+    <!-- Indicators -->
+    <div class="indicator-block">
+      <div class="panel-label">◈ INDICADORES</div>
+      <div class="ind-row">
+        <span class="ind-key">EMA 9</span>
+        <span class="ind-val gold" id="ind-ema9">---</span>
+      </div>
+      <div class="ind-row">
+        <span class="ind-key">EMA 21</span>
+        <span class="ind-val gold" id="ind-ema21">---</span>
+      </div>
+      <div class="ind-row">
+        <span class="ind-key">EMA 50</span>
+        <span class="ind-val gold" id="ind-ema50">---</span>
+      </div>
+      <div class="ind-row">
+        <span class="ind-key">EMA 9/21</span>
+        <span class="ind-val neutral" id="ind-cross">CRUCE: ---</span>
+      </div>
+
+      <!-- RSI -->
+      <div style="margin-top:8px">
+        <div class="ind-row">
+          <span class="ind-key">RSI (14)</span>
+          <span class="ind-val" id="ind-rsi">50.0</span>
+        </div>
+        <div class="rsi-bar-wrap">
+          <div class="rsi-bar-fill" id="rsiFill" style="width:50%"></div>
+        </div>
+        <div class="rsi-markers">
+          <span>0</span><span>30 OS</span><span>50</span><span>70 OB</span><span>100</span>
+        </div>
+      </div>
+
+      <div class="ind-row" style="margin-top:6px">
+        <span class="ind-key">VOL RATIO</span>
+        <span class="ind-val" id="ind-vol">---</span>
+      </div>
+      <div class="ind-row">
+        <span class="ind-key">ATR (14)</span>
+        <span class="ind-val gold" id="ind-atr">---</span>
+      </div>
+    </div>
+
+    <!-- AI Console -->
+    <div class="ai-console">
+      <div class="console-header">
+        <div class="console-title">
+          <div class="console-dot"></div>
+          ◈ YURMAN AI · ICT/SMC
+        </div>
+      </div>
+      <div class="console-body" id="consoleBody">
+        <div class="ai-line"><span class="ai-prefix">›</span><span class="ai-text">Sistema iniciado. Terminal activo.</span></div>
+        <div class="ai-line"><span class="ai-prefix">›</span><span class="ai-text">Contrato: <span class="ai-bull">MYM</span> · TF: 15M</span></div>
+        <div class="ai-line"><span class="ai-prefix">›</span><span class="ai-text">Metodología ICT/SMC cargada.</span></div>
+        <div class="ai-line"><span class="ai-prefix">›</span><span class="ai-wait">Presiona ANALIZAR IA para análisis.</span></div>
+      </div>
+      <button class="ask-btn" id="askBtn" onclick="openModal()">
+        ◈ ANALIZAR CON IA
+      </button>
+    </div>
+
+    <!-- Session Log -->
+    <div class="panel-section">
+      <div class="panel-label">◈ SESSION LOG</div>
+      <div class="session-log" id="sessionLog">
+        <div class="log-entry"><span class="log-time" id="logTime0">--:--</span><span class="log-msg gold">Terminal iniciado</span></div>
+      </div>
+    </div>
+
+  </div><!-- /right-panel -->
+
+</div><!-- /main -->
+
+<!-- AI MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      ◈ YURMAN AI — ANÁLISIS ICT/SMC
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="thinking">
+        <span class="spin">⟳</span>
+        <span class="dotdotdot">Cargando análisis</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <input class="modal-input" id="modalInput" placeholder="Pregunta sobre el mercado..." onkeydown="if(event.key==='Enter')sendQuestion()">
+      <button class="modal-send" onclick="sendQuestion()">ENVIAR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let currentContract = 'MYM';
+let currentTvSymbol = 'CME_MINI:MYM1!';
+let currentTF = '15';
+let autoMode = false;
+let autoInterval = null;
+let chatHistory = [];
+
+const contractMap = {
+  MYM: { tv: 'CME_MINI:MYM1!', spread: 1, atrMult: 15, tickValue: 0.5 },
+  MES: { tv: 'CME_MINI:MES1!', spread: 0.25, atrMult: 8, tickValue: 1.25 },
+  MNQ: { tv: 'CME_MINI:MNQ1!', spread: 0.25, atrMult: 30, tickValue: 0.5 },
+  M2K: { tv: 'CME_MINI:M2K1!', spread: 0.5, atrMult: 5, tickValue: 0.5 },
+  MCL: { tv: 'NYMEX:MCL1!', spread: 0.01, atrMult: 0.4, tickValue: 1 },
+  MGC: { tv: 'COMEX:MGC1!', spread: 0.2, atrMult: 8, tickValue: 1 }
+};
+
+// Simulated price state
+let priceState = {};
+
+// ─────────────────────────────────────────────
+// CLOCK + SESSION STATUS
+// ─────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const etOffset = getETOffset(now);
+  const etHours = (now.getUTCHours() + etOffset + 24) % 24;
+  const etMinutes = now.getUTCMinutes();
+  const etSeconds = now.getUTCSeconds();
+
+  document.getElementById('clock').textContent =
+    String(etHours).padStart(2,'0') + ':' +
+    String(etMinutes).padStart(2,'0') + ':' +
+    String(etSeconds).padStart(2,'0') + ' ET';
+
+  updateSessionBadges(etHours, etMinutes);
+  updateKillzones(etHours, etMinutes);
+  updateMacros(etHours, etMinutes);
+}
+
+function getETOffset(date) {
+  // EST = -5, EDT = -4
+  const m = date.getUTCMonth() + 1;
+  const d = date.getUTCDate();
+  // Rough DST: March 2nd Sunday to November 1st Sunday
+  const isDST = (m > 3 && m < 11) || (m === 3 && d >= 8) || (m === 11 && d < 1);
+  return isDST ? -4 : -5;
+}
+
+function updateSessionBadges(h, m) {
+  const nyBadge = document.getElementById('nySessionBadge');
+  const londonBadge = document.getElementById('londonBadge');
+  const totalMin = h * 60 + m;
+
+  // London: 3AM–12PM ET
+  if (totalMin >= 180 && totalMin < 720) {
+    londonBadge.className = 'session-badge active';
+    londonBadge.textContent = '● LONDON';
+  } else {
+    londonBadge.className = 'session-badge';
+    londonBadge.textContent = 'LONDON';
+  }
+
+  // NY: 9:30–16:00
+  if (totalMin >= 570 && totalMin < 960) {
+    nyBadge.className = 'session-badge active';
+    nyBadge.textContent = '● NY OPEN';
+  } else if (totalMin >= 480 && totalMin < 570) {
+    nyBadge.className = 'session-badge';
+    nyBadge.textContent = 'NY PRE';
+  } else {
+    nyBadge.className = 'session-badge';
+    nyBadge.textContent = 'NY CLOSED';
+  }
+}
+
+function updateKillzones(h, m) {
+  const t = h * 60 + m;
+  const zones = {
+    'kz-asia':    { s: 20*60, e: 24*60, s2: 0, e2: 60 },
+    'kz-london':  { s: 2*60,  e: 5*60 },
+    'kz-nyopen':  { s: 9*60+30, e: 11*60 },
+    'kz-nylunch': { s: 12*60, e: 13*60 },
+    'kz-nyclose': { s: 15*60, e: 16*60 }
+  };
+
+  for (const [id, z] of Object.entries(zones)) {
+    const el = document.getElementById(id);
+    let isOpen = (t >= z.s && t < z.e) || (z.s2 !== undefined && t >= z.s2 && t < z.e2);
+    let isUpcoming = !isOpen && (z.s - t > 0 && z.s - t < 30);
+    if (isOpen) {
+      el.textContent = '● OPEN';
+      el.className = 'kz-status open';
+    } else if (isUpcoming) {
+      el.textContent = '⟳ PRONTO';
+      el.className = 'kz-status upcoming';
+    } else {
+      el.textContent = 'CLOSED';
+      el.className = 'kz-status closed';
+    }
+  }
+}
+
+function updateMacros(h, m) {
+  const t = h * 60 + m;
+  const macros = [
+    { id: 'macro-0950', stId: 'm-0950-st', s: 9*60+50, e: 10*60+10 },
+    { id: 'macro-1050', stId: 'm-1050-st', s: 10*60+50, e: 11*60+10 },
+    { id: 'macro-1150', stId: 'm-1150-st', s: 11*60+50, e: 12*60+10 },
+    { id: 'macro-1350', stId: 'm-1350-st', s: 13*60+50, e: 14*60+10 },
+  ];
+
+  let anyActive = false;
+  macros.forEach(mac => {
+    const barEl = document.getElementById(mac.id);
+    const stEl = document.getElementById(mac.stId);
+    if (t >= mac.s && t < mac.e) {
+      barEl.classList.add('active');
+      stEl.textContent = '● ACTIVO';
+      stEl.style.color = 'var(--orange)';
+      anyActive = true;
+    } else if (mac.s - t > 0 && mac.s - t <= 5) {
+      barEl.classList.remove('active');
+      stEl.textContent = '⟳ ' + (mac.s - t) + 'min';
+      stEl.style.color = 'var(--gold)';
+    } else {
+      barEl.classList.remove('active');
+      stEl.textContent = 'CERRADO';
+      stEl.style.color = '';
+    }
+  });
+
+  const macroOverlay = document.getElementById('macroOverlay');
+  macroOverlay.style.display = anyActive ? 'block' : 'none';
+}
+
+// ─────────────────────────────────────────────
+// CONTRACT + TF SELECTION
+// ─────────────────────────────────────────────
+function selectContract(sym, name, tv) {
+  currentContract = sym;
+  currentTvSymbol = contractMap[sym].tv;
+
+  document.querySelectorAll('.contract-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  updateChart();
+  addLog(`Contrato: ${sym} — ${name}`, 'gold');
+  simulatePrice();
+}
+
+function selectTF(btn, tf) {
+  currentTF = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  updateChart();
+  addLog(`TF cambiado: ${tf}M`, '');
+}
+
+function updateChart() {
+  const sym = encodeURIComponent(contractMap[currentContract].tv);
+  const url = `https://www.tradingview.com/widgetembed/?symbol=${sym}&interval=${currentTF}&theme=dark&style=1&locale=es&timezone=America%2FNew_York&toolbar_bg=%230e0e0e&hide_side_toolbar=0&allow_symbol_change=0&studies=RSI%40tv-basicstudies%1FMACD%40tv-basicstudies&withdateranges=1`;
+  document.getElementById('tvChart').src = url;
+}
+
+// ─────────────────────────────────────────────
+// SIMULATED PRICE + INDICATORS
+// ─────────────────────────────────────────────
+const basePrices = { MYM: 42850, MES: 5620, MNQ: 19850, M2K: 2180, MCL: 78.40, MGC: 2340 };
+
+function simulatePrice() {
+  const base = basePrices[currentContract] || 42850;
+  const cfg = contractMap[currentContract];
+  const move = base * 0.0002;
+
+  priceState = {
+    price: base + (Math.random() - 0.5) * move * 20,
+    open: base + (Math.random() - 0.5) * move * 10,
+    high: base + Math.random() * move * 15,
+    low: base - Math.random() * move * 15,
+    prev: base + (Math.random() - 0.5) * move * 5,
+    vol: Math.floor(Math.random() * 50000 + 10000),
+    rsi: Math.random() * 60 + 30,
+    ema9: base + (Math.random() - 0.5) * move * 8,
+    ema21: base + (Math.random() - 0.5) * move * 15,
+    ema50: base + (Math.random() - 0.5) * move * 25,
+    atr: base * 0.001 * (0.8 + Math.random() * 0.5),
+    volRatio: 0.8 + Math.random() * 1.5
+  };
+
+  updatePriceDisplay();
+}
+
+function updatePriceDisplay() {
+  const s = priceState;
+  if (!s.price) return;
+
+  const dec = currentContract === 'MCL' ? 2 : currentContract === 'MGC' ? 1 : 0;
+  const fmt = (v) => v.toFixed(dec);
+  const fmtK = (v) => v > 999 ? (v/1000).toFixed(1)+'K' : v.toFixed(0);
+
+  document.getElementById('mainPrice').textContent = fmt(s.price);
+  const chg = s.price - s.prev;
+  const pct = (chg / s.prev * 100);
+  const chgEl = document.getElementById('priceChange');
+  chgEl.textContent = (chg >= 0 ? '+' : '') + fmt(chg) + ' (' + pct.toFixed(2) + '%)';
+  chgEl.className = 'price-change ' + (chg >= 0 ? 'up' : 'dn');
+
+  document.getElementById('ohlc-o').textContent = fmt(s.open);
+  document.getElementById('ohlc-h').textContent = fmt(s.high);
+  document.getElementById('ohlc-l').textContent = fmt(s.low);
+  document.getElementById('ohlc-prev').textContent = fmt(s.prev);
+  document.getElementById('ohlc-vol').textContent = fmtK(s.vol);
+
+  // Indicators
+  document.getElementById('ind-ema9').textContent = fmt(s.ema9);
+  document.getElementById('ind-ema21').textContent = fmt(s.ema21);
+  document.getElementById('ind-ema50').textContent = fmt(s.ema50);
+
+  const crossEl = document.getElementById('ind-cross');
+  if (s.ema9 > s.ema21) {
+    crossEl.textContent = '▲ ALCISTA'; crossEl.className = 'ind-val bull';
+  } else {
+    crossEl.textContent = '▼ BAJISTA'; crossEl.className = 'ind-val bear';
+  }
+
+  // RSI
+  const rsi = s.rsi;
+  document.getElementById('ind-rsi').textContent = rsi.toFixed(1);
+  document.getElementById('stat-rsi').textContent = rsi.toFixed(1);
+  const rsiFill = document.getElementById('rsiFill');
+  rsiFill.style.width = rsi + '%';
+  rsiFill.className = 'rsi-bar-fill' + (rsi < 30 ? ' os' : rsi > 70 ? ' ob' : '');
+
+  const indRsiEl = document.getElementById('ind-rsi');
+  indRsiEl.className = 'ind-val ' + (rsi < 30 ? 'bull' : rsi > 70 ? 'bear' : 'neutral');
+
+  // ATR + Vol
+  document.getElementById('ind-atr').textContent = s.atr.toFixed(dec+1);
+  document.getElementById('stat-atr').textContent = s.atr.toFixed(dec+1);
+  document.getElementById('ind-vol').textContent = s.volRatio.toFixed(2) + 'x';
+  document.getElementById('stat-vol').textContent = s.volRatio.toFixed(2) + 'x';
+  document.getElementById('stat-ema').textContent = fmt(s.ema9) + ' / ' + fmt(s.ema21);
+  document.getElementById('stat-spread').textContent = contractMap[currentContract].spread + ' pts';
+
+  // Generate signal
+  generateSignal(s);
+  updateTicker();
+}
+
+function generateSignal(s) {
+  const bullish = s.ema9 > s.ema21 && s.price > s.ema9 && s.rsi > 45 && s.rsi < 70;
+  const bearish = s.ema9 < s.ema21 && s.price < s.ema9 && s.rsi < 55 && s.rsi > 30;
+
+  const card = document.getElementById('signalCard');
+  const typeEl = document.getElementById('signalType');
+  const biasCard = document.getElementById('biasCard');
+  const biasOverlay = document.getElementById('biasOverlay');
+
+  const dec = currentContract === 'MCL' ? 2 : currentContract === 'MGC' ? 1 : 0;
+  const fmt = (v) => v.toFixed(dec);
+  const atr = s.atr;
+
+  let strength = 0;
+  if (Math.abs(s.rsi - 50) > 10) strength++;
+  if (Math.abs(s.ema9 - s.ema21) / s.price > 0.001) strength++;
+  if (s.volRatio > 1.2) strength++;
+  if (bullish || bearish) strength += 2;
+  if (s.price > s.open) strength += (bullish ? 1 : 0);
+  if (s.price < s.open) strength += (bearish ? 1 : 0);
+  strength = Math.min(6, strength);
+
+  // Strength dots
+  const dots = document.querySelectorAll('.str-dot');
+  dots.forEach((d, i) => { d.className = 'str-dot' + (i < strength ? ' filled' : ''); });
+
+  if (bullish) {
+    card.className = 'signal-card long';
+    typeEl.className = 'signal-type long'; typeEl.textContent = '▲ LONG';
+    biasCard.className = 'bias-value bull'; biasCard.textContent = '▲ ALCISTA';
+    biasOverlay.className = 'overlay-badge long'; biasOverlay.textContent = '▲ BIAS LONG';
+    document.getElementById('sig-entry').textContent = fmt(s.price);
+    document.getElementById('sig-tp1').textContent = fmt(s.price + atr * 1.0);
+    document.getElementById('sig-tp2').textContent = fmt(s.price + atr * 1.8);
+    document.getElementById('sig-tp3').textContent = fmt(s.price + atr * 2.8);
+    document.getElementById('sig-sl').textContent = fmt(s.price - atr * 0.8);
+    document.getElementById('sig-rr').textContent = '1:' + (atr * 1.0 / (atr * 0.8)).toFixed(1) + ' – 1:' + (atr * 2.8 / (atr * 0.8)).toFixed(1);
+  } else if (bearish) {
+    card.className = 'signal-card short';
+    typeEl.className = 'signal-type short'; typeEl.textContent = '▼ SHORT';
+    biasCard.className = 'bias-value bear'; biasCard.textContent = '▼ BAJISTA';
+    biasOverlay.className = 'overlay-badge short'; biasOverlay.textContent = '▼ BIAS SHORT';
+    document.getElementById('sig-entry').textContent = fmt(s.price);
+    document.getElementById('sig-tp1').textContent = fmt(s.price - atr * 1.0);
+    document.getElementById('sig-tp2').textContent = fmt(s.price - atr * 1.8);
+    document.getElementById('sig-tp3').textContent = fmt(s.price - atr * 2.8);
+    document.getElementById('sig-sl').textContent = fmt(s.price + atr * 0.8);
+    document.getElementById('sig-rr').textContent = '1:' + (atr * 1.0 / (atr * 0.8)).toFixed(1) + ' – 1:' + (atr * 2.8 / (atr * 0.8)).toFixed(1);
+  } else {
+    card.className = 'signal-card wait';
+    typeEl.className = 'signal-type wait'; typeEl.textContent = 'ESPERAR';
+    biasCard.className = 'bias-value neutral'; biasCard.textContent = 'NEUTRAL';
+    biasOverlay.className = 'overlay-badge neutral'; biasOverlay.textContent = 'BIAS: NEUTRAL';
+    document.getElementById('sig-entry').textContent = '---';
+    document.getElementById('sig-tp1').textContent = '---';
+    document.getElementById('sig-tp2').textContent = '---';
+    document.getElementById('sig-tp3').textContent = '---';
+    document.getElementById('sig-sl').textContent = '---';
+    document.getElementById('sig-rr').textContent = '---';
+  }
+}
+
+// ─────────────────────────────────────────────
+// TICKER TAPE
+// ─────────────────────────────────────────────
+function updateTicker() {
+  const ids = ['MYM','MES','MNQ','M2K','MCL','MGC'];
+  ids.forEach((sym, i) => {
+    const base = basePrices[sym];
+    const dec = sym === 'MCL' ? 2 : sym === 'MGC' ? 1 : 0;
+    const p = base + (Math.random() - 0.5) * base * 0.002;
+    const chg = p - base;
+    const pct = (chg/base*100).toFixed(2);
+    for (const sfx of ['', '2']) {
+      const tEl = document.getElementById('t-'+sym.toLowerCase()+sfx);
+      const cEl = document.getElementById('tc-'+sym.toLowerCase()+sfx);
+      if (tEl) tEl.textContent = p.toFixed(dec);
+      if (cEl) {
+        cEl.textContent = (chg>=0?'+':'')+pct+'%';
+        cEl.className = 'tick-chg ' + (chg>=0?'up':'dn');
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// SESSION LOG
+// ─────────────────────────────────────────────
+function addLog(msg, type) {
+  const log = document.getElementById('sessionLog');
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">${hh}:${mm}:${ss}</span><span class="log-msg ${type}">${msg}</span>`;
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 20) log.removeChild(log.lastChild);
+}
+
+// ─────────────────────────────────────────────
+// AUTO MODE
+// ─────────────────────────────────────────────
+function toggleAuto() {
+  autoMode = !autoMode;
+  const btn = document.getElementById('autoBtn');
+  if (autoMode) {
+    btn.textContent = 'AUTO ON';
+    btn.style.borderColor = 'var(--green)';
+    btn.style.color = 'var(--green)';
+    autoInterval = setInterval(() => {
+      simulatePrice();
+      addLog('Auto-scan: ' + currentContract, '');
+    }, 30000);
+    addLog('Auto-scan activado (30s)', 'gold');
+  } else {
+    btn.textContent = 'AUTO OFF';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    clearInterval(autoInterval);
+    addLog('Auto-scan desactivado', '');
+  }
+}
+
+function toggleStudy() {
+  addLog('Abre TradingView para estudios', '');
+}
+
+// ─────────────────────────────────────────────
+// AI MODAL
+// ─────────────────────────────────────────────
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('open');
+  chatHistory = [];
+  const s = priceState;
+  const dec = currentContract === 'MCL' ? 2 : currentContract === 'MGC' ? 1 : 0;
+  const fmt = v => (v || 0).toFixed(dec);
+  const now = new Date();
+
+  const systemPrompt = `Eres YURMAN AI, el motor analítico del terminal de futuros Yurman Trading. 
+Operas bajo metodología ICT (Inner Circle Trader) y SMC (Smart Money Concepts).
+El usuario es Yurman, trader de futuros con cuentas Apex Trader Funding, opera MYM principalmente.
+Su estrategia: NY Open Killzone (9:30–11:00 ET), ICT Macros (9:50-10:10 / 10:50-11:10 ET), 
+liquidity sweeps, BOOM signals, 15M bias, dealing range.
+Meta diaria: $250–$300 para regla de consistencia 50% de Apex.
+
+Contrato activo: ${currentContract} (${currentTvSymbol})
+Precio actual: ${fmt(s.price || 0)}
+EMA 9: ${fmt(s.ema9 || 0)} | EMA 21: ${fmt(s.ema21 || 0)} | EMA 50: ${fmt(s.ema50 || 0)}
+RSI (14): ${(s.rsi || 50).toFixed(1)}
+ATR (14): ${fmt(s.atr || 0)}
+Vol Ratio: ${(s.volRatio || 1).toFixed(2)}x
+Open: ${fmt(s.open || 0)} | High: ${fmt(s.high || 0)} | Low: ${fmt(s.low || 0)}
+Hora ET: ${now.toLocaleTimeString('es-MX', {timeZone:'America/New_York'})}
+
+Responde SIEMPRE en español. Sé directo, preciso, como un co-piloto de trading. 
+Usa términos ICT: PD arrays, FVG, OB, liquidity pools, inducement, MSS, CISD, etc.
+Formato: máximo 200 palabras. Sin markdown, sin asteriscos. Solo texto claro.`;
+
+  // Initial auto-analysis
+  callAI(systemPrompt, 'Dame un análisis ICT/SMC completo del mercado actual para ' + currentContract + '. Incluye bias, niveles clave, y si hay setup válido en este momento.');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+async function callAI(systemPrompt, userMsg) {
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="thinking"><span class="spin">⟳</span><span class="dotdotdot">Analizando mercado</span></div>';
+
+  chatHistory.push({ role: 'user', content: userMsg });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: chatHistory
+      })
+    });
+
+    const data = await res.json();
+    const text = data.content?.map(c => c.text || '').join('') || 'Sin respuesta.';
+    chatHistory.push({ role: 'assistant', content: text });
+
+    // Format response
+    body.innerHTML = '';
+    const lines = text.split('\n').filter(l => l.trim());
+    lines.forEach(line => {
+      const p = document.createElement('p');
+      p.className = 'ai-response';
+      p.style.marginBottom = '8px';
+      p.textContent = line;
+      body.appendChild(p);
+    });
+
+    // Add to console
+    const consoleBody = document.getElementById('consoleBody');
+    const shortened = text.substring(0, 120) + (text.length > 120 ? '...' : '');
+    const div = document.createElement('div');
+    div.className = 'ai-line';
+    div.innerHTML = `<span class="ai-prefix">›</span><span class="ai-text">${shortened}</span>`;
+    consoleBody.appendChild(div);
+    consoleBody.scrollTop = consoleBody.scrollHeight;
+
+    addLog('IA: Análisis completado', 'gold');
+
+  } catch (err) {
+    body.innerHTML = '<p style="color:var(--red)">Error conectando con la IA. Intenta de nuevo.</p>';
+  }
+}
+
+function sendQuestion() {
+  const input = document.getElementById('modalInput');
+  const q = input.value.trim();
+  if (!q) return;
+
+  input.value = '';
+  const s = priceState;
+  const dec = currentContract === 'MCL' ? 2 : currentContract === 'MGC' ? 1 : 0;
+  const fmt = v => (v || 0).toFixed(dec);
+  const now = new Date();
+
+  const systemPrompt = `Eres YURMAN AI, co-piloto ICT/SMC de Yurman Trading.
+Contrato: ${currentContract} | Precio: ${fmt(s.price || 0)}
+EMA 9/21/50: ${fmt(s.ema9||0)}/${fmt(s.ema21||0)}/${fmt(s.ema50||0)}
+RSI: ${(s.rsi||50).toFixed(1)} | ATR: ${fmt(s.atr||0)} | VolRatio: ${(s.volRatio||1).toFixed(2)}x
+Hora ET: ${now.toLocaleTimeString('es-MX', {timeZone:'America/New_York'})}
+Responde en español. Sé conciso, preciso, usa terminología ICT/SMC.`;
+
+  callAI(systemPrompt, q);
+}
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+setInterval(updateClock, 1000);
+updateClock();
+
+// Initial price simulation
+simulatePrice();
+
+// Refresh prices every 15 seconds
+setInterval(() => {
+  simulatePrice();
+}, 15000);
+
+addLog('Terminal listo · MYM · 15M', 'gold');
+addLog('Killzones ICT cargadas', '');
+addLog('Metodología SMC activa', '');
+</script>
+</body>
+</html>
